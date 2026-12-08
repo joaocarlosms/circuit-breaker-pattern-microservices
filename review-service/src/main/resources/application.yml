@@ -1,0 +1,18 @@
+server:
+  port: 9091
+
+spring:
+  application:
+    name: review-service
+  mvc:
+    problemdetails:
+      enabled: true
+  # H2 database stored in a file, so data survives restarts
+  datasource:
+    url: jdbc:h2:file:./data/review-db
+    username: sa
+    password:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update

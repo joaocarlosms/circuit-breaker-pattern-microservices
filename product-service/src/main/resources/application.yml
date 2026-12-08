@@ -1,0 +1,54 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: product-service
+  mvc:
+    problemdetails:
+      enabled: true
+  # H2 database stored in a file, so data survives restarts
+  datasource:
+    url: jdbc:h2:file:./data/product-db
+    username: sa
+    password:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+# Where product-service finds review-service
+review-service:
+  base-url: http://localhost:9091
+  connect-timeout: 2s
+  read-timeout: 3s
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      # Protects the calls made by ReviewClient
+      reviewService:
+        sliding-window-type: COUNT_BASED
+        # Looks at the last 10 calls, once at least 5 have been made
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        # Opens when half or more of them failed
+        failure-rate-threshold: 50
+        # Stays open for 10s, then lets 3 trial calls through (half-open)
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        permitted-number-of-calls-in-half-open-state: 3
+        # Only review-service being down counts as a failure (a 4xx does not)
+        record-exceptions:
+          - org.ms.product.exception.ReviewServiceUnavailableException
+  retry:
+    instances:
+      # Repeats failed reads made by ReviewClient
+      reviewService:
+        # 3 attempts in total: the first call plus 2 repetitions
+        max-attempts: 3
+        # Pause between attempts
+        wait-duration: 500ms
+        # Only review-service being down is worth repeating (a 4xx or an open circuit is not)
+        retry-exceptions:
+          - org.ms.product.exception.ReviewServiceUnavailableException
